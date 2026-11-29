@@ -13,7 +13,10 @@ android {
         targetSdk = 35
         versionCode = 5
         versionName = "1.1.0"
-        resourceConfigurations += listOf("zh", "en")
+    }
+
+    androidResources {
+        localeFilters += listOf("zh", "en")
     }
 
     flavorDimensions += "ui"
@@ -75,6 +78,7 @@ android {
         compose = true
         aidl = true
         buildConfig = true
+        resValues = true
     }
 }
 
