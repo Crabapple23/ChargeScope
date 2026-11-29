@@ -528,7 +528,8 @@ object Analyzer {
                 n.props["source_caps"]?.let { caps ->
                     evidence += Evidence(4, "typec 广播档位：$caps")
                     if (caps.contains("PPS", true)) {
-                        l4["PD"] = Cls("USB PD PPS", "PD", true, 1)
+                        val cur = l4["PD"]
+                        if (cur == null || 1 > cur.rank) l4["PD"] = Cls("USB PD PPS", "PD", true, 1)
                     }
                 }
                 val cablePlug = n.props["cable_plug_type"]
@@ -541,7 +542,7 @@ object Analyzer {
             val verified = n.props["pd_verifed"] ?: n.props["pd_verified"] ?: n.props["pd_authenticated"]
             val apdoMax = (n.props["apdo_max"] ?: n.props["power_max"])?.trim()?.toIntOrNull()?.takeIf { it > 0 }
             val qct = n.props["quick_charge_type"]?.trim()?.toIntOrNull()?.takeIf { it > 0 }
-            val svid = n.props["adapter_svid"]?.trim()?.lowercase()
+            val svid = n.props["adapter_svid"]?.trim()?.lowercase()?.removePrefix("0x")
             if (apdoMax != null) {
                 evidence += Evidence(4, "${n.name}/apdo_max = ${apdoMax}W（驱动报告 APDO 最大功率）")
             }
@@ -851,6 +852,7 @@ object Analyzer {
                 when {
                     maxVin > 5_500_000L -> "输入侧出现 %.1f V 高压，疑似快充协商".format(maxVin / 1e6)
                     derivedVmin > 5.5 -> "按功率反推输入电压至少 %.1f V，疑似高压快充".format(derivedVmin)
+                    advVv != null && advVv <= 5.5 && advAa != null && advAa > 5.05 -> "充电器宣告支持大电流快充"
                     else -> "充电器宣告支持高压"
                 } + (if (predicted != null) "；预测：$predicted" else "，但无法确定具体协议"),
                 "P:" + (predicted ?: "hv"),

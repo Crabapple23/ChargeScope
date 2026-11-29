@@ -51,7 +51,10 @@ class SamplingService : Service() {
             when (i.action) {
                 Intent.ACTION_POWER_CONNECTED -> {
                     suppressed = false
-                    if (armed && !recordingActive()) startRecording()
+                    if (armed && !recordingActive()) {
+                        val snap = Collector.battery(applicationContext)
+                        if (alreadyAtStopSoc(applicationContext, snap)) idle() else startRecording()
+                    }
                 }
                 Intent.ACTION_POWER_DISCONNECTED -> {
                     suppressed = false
@@ -77,7 +80,12 @@ class SamplingService : Service() {
                 armed = true
                 registerReceiverOnce()
                 if (!recordingActive()) {
-                    if (!suppressed && Collector.battery(applicationContext).isPlugged) startRecording() else idle()
+                    val snap = Collector.battery(applicationContext)
+                    if (!suppressed && snap.isPlugged && !alreadyAtStopSoc(applicationContext, snap)) {
+                        startRecording()
+                    } else {
+                        idle()
+                    }
                 }
             }
             ACTION_DISARM -> {
@@ -161,6 +169,11 @@ class SamplingService : Service() {
     private fun t(zh: String, en: String) = if (isEn()) en else zh
 
     private fun idle() = postNote(t("自动记录已开启 · 等待连接充电器", "Auto-record armed · Waiting for charger"))
+
+    private fun alreadyAtStopSoc(ctx: Context, s: Snapshot): Boolean {
+        val soc = Prefs.long(ctx, Prefs.SOC, 100L)
+        return soc in 1..100 && (s.levelPct ?: 0) >= soc
+    }
 
     private fun violation(ctx: Context, s: Snapshot?, startedAt: Long): String? {
         if (s == null) return null
@@ -281,9 +294,9 @@ class SamplingService : Service() {
     }
 
     companion object {
-        const val ACTION_ARM = "com.chargescope.hanhan.app.ARM"
-        const val ACTION_DISARM = "com.chargescope.hanhan.app.DISARM"
-        const val ACTION_STOP_REC = "com.chargescope.hanhan.app.STOP_REC"
+        const val ACTION_ARM = "${BuildConfig.APPLICATION_ID}.ARM"
+        const val ACTION_DISARM = "${BuildConfig.APPLICATION_ID}.DISARM"
+        const val ACTION_STOP_REC = "${BuildConfig.APPLICATION_ID}.STOP_REC"
         private const val CHANNEL = "sampling"
         private const val ALERT_CHANNEL = "safety_alert"
         private const val ID = 1

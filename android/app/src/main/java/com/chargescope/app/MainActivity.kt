@@ -394,8 +394,8 @@ private fun App() {
                 }
                 val showDualPrompt = !showOnboarding && !prefs.dualCell && !dualCellPrompted && dualCellReason != null
                 if (prefs.isMiuixFull) {
-                    val dualShowState = remember { mutableStateOf(false) }
-                    dualShowState.value = showDualPrompt
+                    val dualShowState = remember { mutableStateOf(showDualPrompt) }
+                    LaunchedEffect(showDualPrompt) { dualShowState.value = showDualPrompt }
                     MiuixLibSuperDialog(
                         show = dualShowState,
                         title = tr("检测到可能为双电芯设备", "Possible Dual-Cell Device"),

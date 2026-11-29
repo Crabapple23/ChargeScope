@@ -229,6 +229,7 @@ object Recorder {
 
     @Synchronized
     fun clear(ctx: Context) {
+        val wasOpen = writer != null
         close()
         val app = ctx.applicationContext
         val dir = app.filesDir
@@ -240,5 +241,6 @@ object Recorder {
         approxBytes = 0
         Prefs.setRecordedRows(app, 0L)
         Sampler.syncRecordedRows(0L)
+        if (wasOpen) open(app)
     }
 }

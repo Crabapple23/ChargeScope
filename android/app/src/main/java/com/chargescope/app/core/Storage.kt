@@ -86,7 +86,7 @@ object Archive {
     @Synchronized
     fun upsert(e: ArchiveEntry) {
         val cur = _items.value.toMutableList()
-        val idx = cur.indexOfFirst { it.wallMs == e.wallMs }
+        val idx = cur.indexOfFirst { it.wallMs == e.wallMs && it.key == e.key }
         if (idx >= 0) {
             // Preserve any user-edited note if the session peak update overwrites the entry.
             val keptNote = if (e.note.isEmpty()) cur[idx].note else e.note
@@ -94,13 +94,16 @@ object Archive {
             _items.value = cur
             rewrite()
         } else {
-            cur += e
+            var uniqueMs = e.wallMs
+            while (cur.any { it.wallMs == uniqueMs }) uniqueMs++
+            val entry = if (uniqueMs == e.wallMs) e else e.copy(wallMs = uniqueMs)
+            cur += entry
             if (cur.size > MAX) {
                 _items.value = cur.takeLast(MAX)
                 rewrite()
             } else {
                 _items.value = cur
-                appendLine(e)
+                appendLine(entry)
             }
         }
     }

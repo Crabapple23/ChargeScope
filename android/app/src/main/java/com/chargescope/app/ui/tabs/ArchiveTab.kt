@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -305,11 +306,42 @@ internal fun ArchiveTab() {
         }
     }
 
+    val saveNoteAndExport: (ArchiveEntry, Boolean) -> Unit = { target, shareAfter ->
+        val trimmed = draft.trim()
+        val snapshot = target.copy(note = trimmed)
+        editing = null
+        confirmDeleteOne = false
+        if (trimmed != target.note) {
+            scope.launch(Dispatchers.IO) { Archive.updateNote(target.wallMs, trimmed) }
+        }
+        startExportImage(snapshot, shareAfter)
+    }
+
+    val deleteOne: (ArchiveEntry) -> Unit = { target ->
+        editing = null
+        confirmDeleteOne = false
+        scope.launch {
+            val removed = withContext(Dispatchers.IO) {
+                val ok = Archive.delete(target.wallMs)
+                if (ok) AppLog.i("已删除一条识别存档")
+                ok
+            }
+            if (removed) Toast.makeText(ctx, deletedToast, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val saveNoteOnly: (ArchiveEntry) -> Unit = { target ->
+        val text = draft
+        editing = null
+        confirmDeleteOne = false
+        scope.launch(Dispatchers.IO) { Archive.updateNote(target.wallMs, text) }
+    }
+
     val miuix = LocalIsMiuix.current
     val miuixFull = LocalIsMiuixFull.current
     if (miuixFull) {
-        val showEdit = remember { mutableStateOf(false) }
-        showEdit.value = editing != null
+        val showEdit = remember { mutableStateOf(editing != null) }
+        LaunchedEffect(editing) { showEdit.value = editing != null }
         MiuixLibSuperDialog(
             show = showEdit,
             title = tr("管理存档", "Manage Archive"),
@@ -330,22 +362,12 @@ internal fun ArchiveTab() {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppSecondaryButton(
                             text = tr("保存图片", "Save Image"),
-                            onClick = {
-                                val snapshot = target.copy(note = draft.trim())
-                                editing = null
-                                confirmDeleteOne = false
-                                startExportImage(snapshot, false)
-                            },
+                            onClick = { saveNoteAndExport(target, false) },
                             modifier = Modifier.weight(1f),
                         )
                         AppButton(
                             text = tr("保存并分享", "Save & Share"),
-                            onClick = {
-                                val snapshot = target.copy(note = draft.trim())
-                                editing = null
-                                confirmDeleteOne = false
-                                startExportImage(snapshot, true)
-                            },
+                            onClick = { saveNoteAndExport(target, true) },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -353,16 +375,7 @@ internal fun ArchiveTab() {
                         text = if (confirmDeleteOne) tr("再次点击确认删除此存档", "Tap again to confirm delete")
                         else tr("删除此存档", "Delete This Entry"),
                         onClick = {
-                            if (confirmDeleteOne) {
-                                if (Archive.delete(target.wallMs)) {
-                                    AppLog.i("已删除一条识别存档")
-                                    Toast.makeText(ctx, deletedToast, Toast.LENGTH_SHORT).show()
-                                }
-                                editing = null
-                                confirmDeleteOne = false
-                            } else {
-                                confirmDeleteOne = true
-                            }
+                            if (confirmDeleteOne) deleteOne(target) else confirmDeleteOne = true
                         },
                         danger = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -378,11 +391,7 @@ internal fun ArchiveTab() {
                         )
                         AppButton(
                             text = tr("保存备注", "Save Note"),
-                            onClick = {
-                                Archive.updateNote(target.wallMs, draft)
-                                editing = null
-                                confirmDeleteOne = false
-                            },
+                            onClick = { saveNoteOnly(target) },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -410,23 +419,13 @@ internal fun ArchiveTab() {
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
-                                onClick = {
-                                    val snapshot = target.copy(note = draft.trim())
-                                    editing = null
-                                    confirmDeleteOne = false
-                                    startExportImage(snapshot, false)
-                                },
+                                onClick = { saveNoteAndExport(target, false) },
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Text(tr("保存图片", "Save Image"))
                             }
                             Button(
-                                onClick = {
-                                    val snapshot = target.copy(note = draft.trim())
-                                    editing = null
-                                    confirmDeleteOne = false
-                                    startExportImage(snapshot, true)
-                                },
+                                onClick = { saveNoteAndExport(target, true) },
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Text(tr("保存并分享", "Save & Share"))
@@ -434,16 +433,7 @@ internal fun ArchiveTab() {
                         }
                         OutlinedButton(
                             onClick = {
-                                if (confirmDeleteOne) {
-                                    if (Archive.delete(target.wallMs)) {
-                                        AppLog.i("已删除一条识别存档")
-                                        Toast.makeText(ctx, deletedToast, Toast.LENGTH_SHORT).show()
-                                    }
-                                    editing = null
-                                    confirmDeleteOne = false
-                                } else {
-                                    confirmDeleteOne = true
-                                }
+                                if (confirmDeleteOne) deleteOne(target) else confirmDeleteOne = true
                             },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -456,11 +446,7 @@ internal fun ArchiveTab() {
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        Archive.updateNote(target.wallMs, draft)
-                        editing = null
-                        confirmDeleteOne = false
-                    }) { Text(tr("保存", "Save")) }
+                    TextButton(onClick = { saveNoteOnly(target) }) { Text(tr("保存", "Save")) }
                 },
                 dismissButton = {
                     TextButton(onClick = {
@@ -495,7 +481,13 @@ internal fun ArchiveTab() {
                 AppSecondaryButton(
                     text = if (confirm) tr("再次点击确认清除全部存档", "Tap again to clear all") else tr("清除存档", "Clear Archive"),
                     onClick = {
-                        if (confirm) { Archive.clear(); AppLog.i("已清除识别存档"); confirm = false } else confirm = true
+                        if (confirm) {
+                            confirm = false
+                            scope.launch(Dispatchers.IO) {
+                                Archive.clear()
+                                AppLog.i("已清除识别存档")
+                            }
+                        } else confirm = true
                     },
                     danger = confirm,
                     modifier = Modifier.fillMaxWidth(),
@@ -503,8 +495,10 @@ internal fun ArchiveTab() {
                 AppButton(
                     text = tr("增加当前为存档", "Save Current as Archive"),
                     onClick = {
-                        val ok = Sampler.archiveNow(ctx)
-                        Toast.makeText(ctx, if (ok) archivedToast else noDataToast, Toast.LENGTH_SHORT).show()
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { Sampler.archiveNow(ctx) }
+                            Toast.makeText(ctx, if (ok) archivedToast else noDataToast, Toast.LENGTH_SHORT).show()
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -513,7 +507,7 @@ internal fun ArchiveTab() {
         if (reversed.isEmpty()) {
             item(key = "empty") { Text(tr("暂无存档", "No archives yet")) }
         } else {
-            items(reversed, key = { it.wallMs }) { e ->
+            itemsIndexed(reversed, key = { idx, e -> "${e.wallMs}_$idx" }) { _, e ->
                 ArchiveCard(
                     e = e,
                     collapsible = collapsible,

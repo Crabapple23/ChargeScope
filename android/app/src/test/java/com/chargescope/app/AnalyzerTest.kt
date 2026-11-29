@@ -218,4 +218,38 @@ class AnalyzerTest {
         assertEquals(2, nodes.size)
         assertTrue(nodes[0].props["online"] == "1")
     }
+
+    @Test fun typecSourceCapsDoesNotDowngradeXiaomiPrivateAuth() {
+        val qcom = RootNode("qcom-battery", mapOf("quick_charge_type" to "4", "pd_verifed" to "1", "apdo_max" to "120"))
+        val typec = RootNode("typec", mapOf("source_caps" to "5000mV/3000mA 5000-20000mV/6000mA(PPS)"))
+        val a = Analyzer.analyze(listOf(snap(listOf(qcom, typec), ua = -4_000_000L, mv = 4200)), "Xiaomi")
+        assertEquals(Status.CONFIRMED, a.status)
+        assertEquals("小米 HyperCharge / Mi PPS (120W)", a.driver)
+    }
+
+    @Test fun adapterSvidHandles0xPrefix() {
+        val qcom = RootNode("qcom-battery", mapOf("adapter_svid" to "0x2717", "quick_charge_type" to "3", "apdo_max" to "67"))
+        val a = Analyzer.analyze(listOf(snap(listOf(qcom), ua = -4_000_000L, mv = 4200)), "Xiaomi")
+        assertEquals(Status.CONFIRMED, a.status)
+        assertTrue(a.evidence.any { "0x2717" in it.text })
+        assertEquals("小米 HyperCharge / Mi PPS (67W)", a.driver)
+    }
+
+    @Test fun lowVoltageHighCurrentAdvertisedDoesNotSayHighVoltage() {
+        val dump = RootNode("dumpsys", mapOf("max_charging_voltage" to "5000000", "max_charging_current" to "6000000"))
+        val a = Analyzer.analyze(listOf(snap(listOf(dump), ua = -2_000_000L, mv = 4100)), "OPPO")
+        assertEquals(Status.POSSIBLE, a.status)
+        assertTrue(a.headline.contains("大电流快充"))
+        assertTrue(!a.headline.contains("宣告支持高压"))
+    }
+
+    @Test fun rootHealthSectionNormalizesAidlKeys() {
+        val nodes = RootScanner.parse(
+            "@@health\n  batteryStateOfHealth: 91\n  batteryCycleCount: 245\n  batteryFullCharge: 4520000\n",
+        )
+        assertEquals(1, nodes.size)
+        assertEquals("91", nodes[0].props["soh"])
+        assertEquals("245", nodes[0].props["cycle_count"])
+        assertEquals("4520000", nodes[0].props["charge_full"])
+    }
 }

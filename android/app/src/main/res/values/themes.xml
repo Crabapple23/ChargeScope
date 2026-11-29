@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.ChargeScope" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#FF121212</item>
-        <item name="android:statusBarColor">#FF121212</item>
-        <item name="android:navigationBarColor">#FF121212</item>
+    <style name="Theme.ChargeScope" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FFF7F7F7</item>
+        <item name="android:statusBarColor">#FFF7F7F7</item>
+        <item name="android:navigationBarColor">#FFF7F7F7</item>
     </style>
 </resources>

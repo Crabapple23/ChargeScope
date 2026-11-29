@@ -603,9 +603,16 @@ internal fun DataTab() {
             else tr("清除记录和日志", "Clear Records & Logs"),
             onClick = {
                 if (confirmClear) {
-                    Recorder.clear(ctx); AppLog.clear()
-                    diskBytes = Archive.sizeBytes()
-                    msg = clearedMsg; confirmClear = false
+                    confirmClear = false
+                    scope.launch {
+                        val remaining = withContext(Dispatchers.IO) {
+                            Recorder.clear(ctx)
+                            AppLog.clear()
+                            Archive.sizeBytes()
+                        }
+                        diskBytes = remaining
+                        msg = clearedMsg
+                    }
                 } else confirmClear = true
             },
             danger = confirmClear,

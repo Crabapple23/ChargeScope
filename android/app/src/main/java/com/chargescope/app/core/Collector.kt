@@ -145,9 +145,12 @@ object RootScanner {
         "done; [ -n \"\$caps\" ] && echo \"source_caps=\$caps\"; " +
         "fi; " +
         "echo \"@@dumpsys\"; dumpsys battery 2>/dev/null; " +
+        "echo \"@@health\"; ih=\$(dumpsys android.hardware.health.IHealth/default 2>/dev/null); " +
+        "if [ -n \"\$ih\" ]; then printf '%s\n' \"\$ih\" | grep -iE 'stateOfHealth|cycleCount|fullCharge|designCapacity' | head -n 12; " +
+        "else dumpsys batteryproperties 2>/dev/null | grep -iE 'stateOfHealth|cycleCount|fullCharge|designCapacity' | head -n 12; fi; " +
         "echo $END\n"
 
-    // On-demand read-only deep probe: enumerates all readable small sysfs files in charging dirs.
+    // On-demand read-only deep probe: enumerates all readable small sysfs files + system charging services.
     private val DEEP_PROBE_SCRIPT = "echo \"#uid=\$(id -u)\"; " +
         "for root in /sys/class/power_supply/* /sys/class/typec/* /sys/class/qcom-battery /sys/class/xm_power /sys/class/oplus_chg /sys/class/oplus_chg/* /sys/class/cms_class /sys/class/hw_power; do " +
         "[ -d \"\$root\" ] || continue; " +
@@ -159,6 +162,11 @@ object RootScanner {
         "v=; { read -r v < \"\$f\"; } 2>/dev/null && [ -n \"\$v\" ] && echo \"\$bn=\$v\"; " +
         "done; " +
         "done; " +
+        "echo \"=== dumpsys battery ===\"; dumpsys battery 2>/dev/null; " +
+        "echo \"=== dumpsys IHealth ===\"; dumpsys android.hardware.health.IHealth/default 2>/dev/null | head -n 80; " +
+        "echo \"=== dumpsys usb ===\"; dumpsys usb 2>/dev/null | grep -iE 'port|mode|role|power|connected|contamina' | head -n 40; " +
+        "echo \"=== dumpsys batterystats (capacity) ===\"; dumpsys batterystats --charged 2>/dev/null | grep -iE 'capacity|learned|charge|battery' | head -n 40; " +
+        "echo \"=== getprop (charging) ===\"; getprop 2>/dev/null | grep -iE 'charg|batt|power|fastchg|vooc|pd|pps|usb|thermal' | head -n 80; " +
         "echo $END\n"
 
     private val lock = Any()
@@ -316,9 +324,21 @@ object RootScanner {
                 val eq = line.indexOf('=')
                 val sep = if (eq > 0) eq else if (name == "dumpsys" || name == "health") line.indexOf(':') else -1
                 if (sep > 0) {
-                    val k = line.substring(0, sep).trim().lowercase().replace(' ', '_')
-                    val v = line.substring(sep + 1).trim()
-                    if (k.isNotEmpty() && v.isNotEmpty()) props[k] = v
+                    val rawK = line.substring(0, sep).trim().lowercase().replace(' ', '_')
+                    val rawV = line.substring(sep + 1).trim()
+                    if (rawK.isNotEmpty() && rawV.isNotEmpty()) {
+                        val k = if (name == "health") {
+                            when (rawK) {
+                                "batterystateofhealth", "stateofhealth" -> "soh"
+                                "batterycyclecount", "cyclecount" -> "cycle_count"
+                                "batteryfullcharge", "fullcharge" -> "charge_full"
+                                "batteryfullchargedesigncapacity", "fullchargedesigncapacity" -> "charge_full_design"
+                                else -> rawK
+                            }
+                        } else rawK
+                        val v = if (name == "health") rawV.trimEnd(',', ' ').takeWhile { it.isDigit() || it == '-' }.ifEmpty { rawV } else rawV
+                        props[k] = v
+                    }
                 }
             }
         }
