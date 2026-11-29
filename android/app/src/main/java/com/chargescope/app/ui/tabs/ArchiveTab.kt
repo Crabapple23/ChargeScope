@@ -338,124 +338,62 @@ internal fun ArchiveTab() {
     }
 
     val miuix = LocalIsMiuix.current
-    val miuixFull = LocalIsMiuixFull.current
-    if (miuixFull) {
-        val showEdit = remember { mutableStateOf(editing != null) }
-        LaunchedEffect(editing) { showEdit.value = editing != null }
-        MiuixLibSuperDialog(
-            show = showEdit,
-            title = tr("管理存档", "Manage Archive"),
+    editing?.let { target ->
+        AlertDialog(
             onDismissRequest = {
                 editing = null
                 confirmDeleteOne = false
             },
-        ) {
-            editing?.let { target ->
+            title = { Text(tr("管理存档", "Manage Archive")) },
+            text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AppTextField(
+                    OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it },
-                        label = tr("备注（优先显示）", "Note (shown first)"),
-                        placeholder = tr("例如：原装 120W 头 + 6A 线", "e.g., OEM 120W brick + 6A cable"),
+                        label = { Text(tr("备注（优先显示）", "Note (shown first)")) },
+                        placeholder = { Text(tr("例如：原装 120W 头 + 6A 线", "e.g., OEM 120W brick + 6A cable")) },
+                        singleLine = false,
+                        maxLines = 4,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppSecondaryButton(
-                            text = tr("保存图片", "Save Image"),
+                        OutlinedButton(
                             onClick = { saveNoteAndExport(target, false) },
                             modifier = Modifier.weight(1f),
-                        )
-                        AppButton(
-                            text = tr("保存并分享", "Save & Share"),
+                        ) {
+                            Text(tr("保存图片", "Save Image"))
+                        }
+                        Button(
                             onClick = { saveNoteAndExport(target, true) },
                             modifier = Modifier.weight(1f),
-                        )
+                        ) {
+                            Text(tr("保存并分享", "Save & Share"))
+                        }
                     }
-                    AppSecondaryButton(
-                        text = if (confirmDeleteOne) tr("再次点击确认删除此存档", "Tap again to confirm delete")
-                        else tr("删除此存档", "Delete This Entry"),
+                    OutlinedButton(
                         onClick = {
                             if (confirmDeleteOne) deleteOne(target) else confirmDeleteOne = true
                         },
-                        danger = true,
                         modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppSecondaryButton(
-                            text = tr("取消", "Cancel"),
-                            onClick = {
-                                editing = null
-                                confirmDeleteOne = false
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                        AppButton(
-                            text = tr("保存备注", "Save Note"),
-                            onClick = { saveNoteOnly(target) },
-                            modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            if (confirmDeleteOne) tr("再次点击确认删除此存档", "Tap again to confirm delete")
+                            else tr("删除此存档", "Delete This Entry"),
+                            color = MaterialTheme.colorScheme.error,
                         )
                     }
                 }
-            }
-        }
-    } else {
-        editing?.let { target ->
-            AlertDialog(
-                onDismissRequest = {
+            },
+            confirmButton = {
+                TextButton(onClick = { saveNoteOnly(target) }) { Text(tr("保存", "Save")) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
                     editing = null
                     confirmDeleteOne = false
-                },
-                title = { Text(tr("管理存档", "Manage Archive")) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(
-                            value = draft,
-                            onValueChange = { draft = it },
-                            label = { Text(tr("备注（优先显示）", "Note (shown first)")) },
-                            placeholder = { Text(tr("例如：原装 120W 头 + 6A 线", "e.g., OEM 120W brick + 6A cable")) },
-                            singleLine = false,
-                            maxLines = 4,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = { saveNoteAndExport(target, false) },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(tr("保存图片", "Save Image"))
-                            }
-                            Button(
-                                onClick = { saveNoteAndExport(target, true) },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(tr("保存并分享", "Save & Share"))
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                if (confirmDeleteOne) deleteOne(target) else confirmDeleteOne = true
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                if (confirmDeleteOne) tr("再次点击确认删除此存档", "Tap again to confirm delete")
-                                else tr("删除此存档", "Delete This Entry"),
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { saveNoteOnly(target) }) { Text(tr("保存", "Save")) }
-                },
-                dismissButton = {
-                    TextButton(onClick = {
-                        editing = null
-                        confirmDeleteOne = false
-                    }) { Text(tr("取消", "Cancel")) }
-                },
-            )
-        }
+                }) { Text(tr("取消", "Cancel")) }
+            },
+        )
     }
 
     val extraBottom = LocalBottomBarExtra.current

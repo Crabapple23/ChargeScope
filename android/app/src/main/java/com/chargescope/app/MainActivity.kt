@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        setContent { App() }
+        setContent { AppEntry() }
     }
 
     override fun onDestroy() {
@@ -123,7 +123,7 @@ private val TABS = listOf(
 )
 
 @Composable
-private fun App() {
+internal fun StandardApp() {
     val prefs by AppSettings.prefs.collectAsState()
     val ctx = LocalContext.current
     var tab by remember { mutableIntStateOf(0) }
@@ -215,10 +215,12 @@ private fun App() {
         LocalDensity provides scaledDensity,
         LocalIsEn provides prefs.isEn,
         LocalIsMiuix provides prefs.isMiuix,
-        LocalIsMiuixFull provides prefs.isMiuixFull,
         LocalBottomBarExtra provides (if (prefs.liquidGlassBar) 88.dp else 0.dp),
     ) {
-        val appBody: @Composable () -> Unit = {
+        MaterialTheme(
+            colorScheme = colors,
+            shapes = if (prefs.isMiuix) MiuixShapes else MaterialTheme.shapes,
+        ) {
             BackHandler(enabled = showOnboarding) {
                 // Prevent accidental dismissal of the first-launch guide via back gesture.
             }
@@ -267,24 +269,6 @@ private fun App() {
                             drawLayer(backdropLayer)
                         } else {
                             drawContent()
-                        }
-                    },
-                    topBar = {
-                        if (prefs.isMiuixFull) {
-                            val currentTab = TABS.getOrElse(tab) { TABS[0] }
-                            MiuixLibSmallTopAppBar(
-                                title = tr(currentTab.zh, currentTab.en),
-                                actions = {
-                                    if (tab == 4) {
-                                        IconButton(onClick = { showSettings = true }) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.ic_settings),
-                                                contentDescription = tr("软件设置", "App Settings"),
-                                            )
-                                        }
-                                    }
-                                },
-                            )
                         }
                     },
                     bottomBar = {
@@ -397,43 +381,7 @@ private fun App() {
                         },
                     )
                 }
-                val showDualPrompt = !showOnboarding && !prefs.dualCell && !dualCellPrompted && dualCellReason != null
-                if (prefs.isMiuixFull) {
-                    val dualShowState = remember { mutableStateOf(showDualPrompt) }
-                    LaunchedEffect(showDualPrompt) { dualShowState.value = showDualPrompt }
-                    MiuixLibSuperDialog(
-                        show = dualShowState,
-                        title = tr("检测到可能为双电芯设备", "Possible Dual-Cell Device"),
-                        summary = (dualCellReason ?: "") + "\n\n" + tr(
-                            "是否切换为双电芯算法计算功率与容量？（后续可随时在「数据 → 双电芯设备模式」中修改）",
-                            "Switch to dual-cell math for power & capacity? (You can change this anytime under Data → Dual-Cell Battery Mode)",
-                        ),
-                        onDismissRequest = {
-                            dualCellPrompted = true
-                            Prefs.setDualCellPrompted(ctx, true)
-                        },
-                    ) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            AppSecondaryButton(
-                                text = tr("保持单电芯", "Single-Cell"),
-                                onClick = {
-                                    dualCellPrompted = true
-                                    Prefs.setDualCellPrompted(ctx, true)
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            AppButton(
-                                text = tr("使用双电芯", "Dual-Cell"),
-                                onClick = {
-                                    dualCellPrompted = true
-                                    Sampler.onDualCellChanged(ctx, true)
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                    MiuixLibPopupHost()
-                } else if (showDualPrompt) {
+                if (!showOnboarding && !prefs.dualCell && !dualCellPrompted && dualCellReason != null) {
                     AlertDialog(
                         onDismissRequest = {
                             dualCellPrompted = true
@@ -462,22 +410,6 @@ private fun App() {
                         },
                     )
                 }
-            }
-        }
-        MaterialTheme(
-            colorScheme = colors,
-            shapes = if (prefs.isMiuix) MiuixShapes else MaterialTheme.shapes,
-        ) {
-            if (prefs.isMiuixFull) {
-                MiuixLibThemeWrapper(
-                    dark = dark,
-                    dynamicColor = prefs.dynamicColor,
-                    oledBlack = prefs.oledBlack,
-                ) {
-                    appBody()
-                }
-            } else {
-                appBody()
             }
         }
     }

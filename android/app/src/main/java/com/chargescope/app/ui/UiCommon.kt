@@ -70,16 +70,7 @@ internal fun ScrollBody(content: @Composable () -> Unit) {
 
 @Composable
 internal fun Section(title: String, content: @Composable () -> Unit) {
-    if (LocalIsMiuixFull.current) {
-        Column(Modifier.fillMaxWidth()) {
-            MiuixLibSmallTitle(text = title)
-            MiuixCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    content()
-                }
-            }
-        }
-    } else if (LocalIsMiuix.current) {
+    if (LocalIsMiuix.current) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 title,
@@ -110,12 +101,8 @@ internal fun AppButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    if (LocalIsMiuixFull.current) {
-        MiuixLibButton(text = text, onClick = onClick, modifier = modifier, enabled = enabled)
-    } else {
-        Button(onClick = onClick, modifier = modifier, enabled = enabled) {
-            Text(text)
-        }
+    Button(onClick = onClick, modifier = modifier, enabled = enabled) {
+        Text(text)
     }
 }
 
@@ -127,42 +114,8 @@ internal fun AppSecondaryButton(
     enabled: Boolean = true,
     danger: Boolean = false,
 ) {
-    if (LocalIsMiuixFull.current) {
-        MiuixLibSecondaryButton(text = text, onClick = onClick, modifier = modifier, enabled = enabled, danger = danger)
-    } else {
-        OutlinedButton(onClick = onClick, modifier = modifier, enabled = enabled) {
-            Text(text, color = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified)
-        }
-    }
-}
-
-@Composable
-internal fun AppTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    placeholder: String = "",
-    modifier: Modifier = Modifier,
-) {
-    if (LocalIsMiuixFull.current) {
-        MiuixLibTextField(
-            value = value,
-            onValueChange = onValueChange,
-            label = if (placeholder.isNotEmpty() && value.isEmpty()) placeholder else label,
-            modifier = modifier,
-        )
-    } else {
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            label = { Text(label) },
-            placeholder = if (placeholder.isNotEmpty()) {
-                { Text(placeholder) }
-            } else null,
-            singleLine = false,
-            maxLines = 4,
-            modifier = modifier,
-        )
+    OutlinedButton(onClick = onClick, modifier = modifier, enabled = enabled) {
+        Text(text, color = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified)
     }
 }
 
@@ -225,13 +178,12 @@ internal fun <T> OptionChips(options: List<Pair<String, T>>, selected: T, onSele
                     animationSpec = tween(160),
                     label = "miuixChipFg",
                 )
-                val chipShape = remember { miuixChipShape() }
                 Surface(
-                    shape = chipShape,
+                    shape = RoundedCornerShape(50),
                     color = bg,
                     border = BorderStroke(1.dp, border),
                     modifier = Modifier
-                        .clip(chipShape)
+                        .clip(RoundedCornerShape(50))
                         .clickable { onSelect(v) },
                 ) {
                     Text(

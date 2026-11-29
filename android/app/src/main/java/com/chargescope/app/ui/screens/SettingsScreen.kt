@@ -191,38 +191,24 @@ fun SettingsScreen(
 
     Scaffold(
         topBar = {
-            if (LocalIsMiuixFull.current) {
-                MiuixLibSmallTopAppBar(
-                    title = tr("软件设置", "App Settings"),
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_back),
-                                contentDescription = tr("返回", "Back"),
-                            )
-                        }
-                    },
-                )
-            } else {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 4.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_back),
-                            contentDescription = tr("返回", "Back"),
-                        )
-                    }
-                    Text(
-                        tr("软件设置", "App Settings"),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(start = 4.dp),
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_back),
+                        contentDescription = tr("返回", "Back"),
                     )
                 }
+                Text(
+                    tr("软件设置", "App Settings"),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
             }
         },
     ) { pad ->
@@ -486,16 +472,7 @@ fun SettingsScreen(
 
 @Composable
 private fun SettingsCard(title: String, content: @Composable () -> Unit) {
-    if (LocalIsMiuixFull.current) {
-        Column(Modifier.fillMaxWidth()) {
-            MiuixLibSmallTitle(text = title)
-            MiuixCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    content()
-                }
-            }
-        }
-    } else if (LocalIsMiuix.current) {
+    if (LocalIsMiuix.current) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 title,

@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
@@ -72,9 +71,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         compose = true
         aidl = true
@@ -92,7 +88,9 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
-    "miuixImplementation"(libs.miuix.android)
+    "miuixImplementation"(libs.miuix.ui)
+    "miuixImplementation"(libs.miuix.preference)
+    "miuixImplementation"(libs.miuix.icons)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)

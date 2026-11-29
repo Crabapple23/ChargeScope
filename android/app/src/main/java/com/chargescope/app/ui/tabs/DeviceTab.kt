@@ -86,19 +86,17 @@ internal fun DeviceTab(onOpenSettings: () -> Unit) {
             else -> null
         }
     }
-    if (!LocalIsMiuixFull.current) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(tr("设备", "Device"), style = MaterialTheme.typography.titleLarge)
-            IconButton(onClick = onOpenSettings) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_settings),
-                    contentDescription = tr("软件设置", "App Settings"),
-                )
-            }
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(tr("设备", "Device"), style = MaterialTheme.typography.titleLarge)
+        IconButton(onClick = onOpenSettings) {
+            Icon(
+                painter = painterResource(R.drawable.ic_settings),
+                contentDescription = tr("软件设置", "App Settings"),
+            )
         }
     }
     Section(tr("设备信息", "Device Info")) {

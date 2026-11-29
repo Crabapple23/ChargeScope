@@ -72,7 +72,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 val LocalIsMiuix = compositionLocalOf { false }
-val LocalIsMiuixFull = compositionLocalOf { false }
 
 private val MiuixBlueLight = Color(0xFF3482FF)
 private val MiuixBlueDark = Color(0xFF277AF7)
@@ -168,36 +167,24 @@ internal fun MiuixCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    if (LocalIsMiuixFull.current) {
-        MiuixLibCard(modifier = modifier, content = content)
-    } else {
-        Surface(
-            modifier = modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-            shadowElevation = 0.dp,
-            tonalElevation = 0.dp,
-            content = content,
-        )
-    }
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
+        content = content,
+    )
 }
 
-/** MIUIX switch: authentic library switch in MIUIX Full, lightweight custom spring switch in MIUIX Lite. */
+/** Lightweight spring capsule switch used in MIUIX Lite mode. */
 @Composable
 internal fun MiuixSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
 ) {
-    if (LocalIsMiuixFull.current) {
-        MiuixLibSwitch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled,
-        )
-        return
-    }
     val trackColor by animateColorAsState(
         targetValue = when {
             !enabled -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
