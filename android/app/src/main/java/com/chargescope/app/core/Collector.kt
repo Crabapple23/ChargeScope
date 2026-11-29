@@ -99,6 +99,11 @@ object Collector {
 object RootScanner {
     class Result(val nodes: List<RootNode>, val error: String?)
 
+    private val RE_SOH = Regex("""(?i)(?:batteryStateOfHealth|stateOfHealth|soh)\s*[:=]\s*(\d+)""")
+    private val RE_CYCLE = Regex("""(?i)(?:batteryCycleCount|cycleCount|cycle_count)\s*[:=]\s*(\d+)""")
+    private val RE_FULL = Regex("""(?i)(?:batteryFullCharge|fullCharge|charge_full)\s*[:=]\s*(\d+)""")
+    private val RE_DESIGN = Regex("""(?i)(?:batteryFullChargeDesignCapacityUah|batteryFullChargeDesignCapacity|fullChargeDesignCapacity|charge_full_design)\s*[:=]\s*(\d+)""")
+
     private const val END = "@@CS_END@@"
     private const val FIELDS =
         "type status online present capacity voltage_now current_now current_avg power_now " +
@@ -145,9 +150,13 @@ object RootScanner {
         "done; [ -n \"\$caps\" ] && echo \"source_caps=\$caps\"; " +
         "fi; " +
         "echo \"@@dumpsys\"; dumpsys battery 2>/dev/null; " +
-        "echo \"@@health\"; ih=\$(dumpsys android.hardware.health.IHealth/default 2>/dev/null); " +
-        "if [ -n \"\$ih\" ]; then printf '%s\n' \"\$ih\" | grep -iE 'stateOfHealth|cycleCount|fullCharge|designCapacity' | head -n 12; " +
-        "else dumpsys batteryproperties 2>/dev/null | grep -iE 'stateOfHealth|cycleCount|fullCharge|designCapacity' | head -n 12; fi; " +
+        "echo $END\n"
+
+    // Lightweight Health HAL query, cached for 30s in scan() so periodic polling never spams dumpsys IHealth.
+    private val HEALTH_SCRIPT = "echo \"@@health\"; " +
+        "ih=\$(dumpsys android.hardware.health.IHealth/default 2>/dev/null); " +
+        "if [ -n \"\$ih\" ]; then printf '%s\\n' \"\$ih\" | head -n 80; " +
+        "else dumpsys batteryproperties 2>/dev/null | head -n 40; fi; " +
         "echo $END\n"
 
     // On-demand read-only deep probe: enumerates all readable small sysfs files + system charging services.
@@ -176,10 +185,16 @@ object RootScanner {
     private var proc: Process? = null
     private var writer: BufferedWriter? = null
     private var reader: BufferedReader? = null
+    private var cachedHealthNode: RootNode? = null
+    private var cachedHealthAtMs: Long = 0L
 
     /** Closes the persistent `su` session (e.g. when root mode is turned off or service stops). */
     fun close() {
-        synchronized(lock) { destroySession() }
+        synchronized(lock) {
+            cachedHealthNode = null
+            cachedHealthAtMs = 0L
+            destroySession()
+        }
     }
 
     private fun destroySession() {
@@ -256,8 +271,25 @@ object RootScanner {
                 Result(emptyList(), err ?: "Root 读取失败")
             } else {
                 val res = interpret(text, setOf("0"))
-                if (res.error != null && !text.contains("#uid=")) destroySession()
-                res
+                if (res.error != null) {
+                    if (!text.contains("#uid=")) destroySession()
+                    res
+                } else {
+                    val now = System.currentTimeMillis()
+                    if (now - cachedHealthAtMs >= 30_000L) {
+                        val (hText, hErr) = runScriptLocked(HEALTH_SCRIPT, 3)
+                        if (hErr == null && hText != null) {
+                            cachedHealthNode = parse(hText).firstOrNull { it.name == "health" }
+                            cachedHealthAtMs = now
+                        }
+                    }
+                    val health = cachedHealthNode
+                    if (health != null && res.nodes.none { it.name == "health" }) {
+                        Result(res.nodes + health, null)
+                    } else {
+                        res
+                    }
+                }
             }
         }
     }
@@ -319,26 +351,24 @@ object RootScanner {
                 flush()
                 name = line.substring(2).trim()
                 props = LinkedHashMap()
+            } else if (name == "health") {
+                // Support both single-line AIDL `HealthInfo{..., batteryCycleCount: 245, ...}` and multi-line `key: value`.
+                RE_SOH.find(line)?.groupValues?.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..100 }
+                    ?.let { props["soh"] = it.toString() }
+                RE_CYCLE.find(line)?.groupValues?.getOrNull(1)?.toIntOrNull()?.takeIf { it >= 0 }
+                    ?.let { props["cycle_count"] = it.toString() }
+                RE_FULL.find(line)?.groupValues?.getOrNull(1)?.toLongOrNull()?.takeIf { it > 0L }
+                    ?.let { props["charge_full"] = it.toString() }
+                RE_DESIGN.find(line)?.groupValues?.getOrNull(1)?.toLongOrNull()?.takeIf { it > 0L }
+                    ?.let { props["charge_full_design"] = it.toString() }
             } else {
-                // Support both `key=value` (sysfs/health) and `key: value` (raw `dumpsys battery`).
+                // Support both `key=value` (sysfs) and `key: value` (raw `dumpsys battery`).
                 val eq = line.indexOf('=')
-                val sep = if (eq > 0) eq else if (name == "dumpsys" || name == "health") line.indexOf(':') else -1
+                val sep = if (eq > 0) eq else if (name == "dumpsys") line.indexOf(':') else -1
                 if (sep > 0) {
-                    val rawK = line.substring(0, sep).trim().lowercase().replace(' ', '_')
-                    val rawV = line.substring(sep + 1).trim()
-                    if (rawK.isNotEmpty() && rawV.isNotEmpty()) {
-                        val k = if (name == "health") {
-                            when (rawK) {
-                                "batterystateofhealth", "stateofhealth" -> "soh"
-                                "batterycyclecount", "cyclecount" -> "cycle_count"
-                                "batteryfullcharge", "fullcharge" -> "charge_full"
-                                "batteryfullchargedesigncapacity", "fullchargedesigncapacity" -> "charge_full_design"
-                                else -> rawK
-                            }
-                        } else rawK
-                        val v = if (name == "health") rawV.trimEnd(',', ' ').takeWhile { it.isDigit() || it == '-' }.ifEmpty { rawV } else rawV
-                        props[k] = v
-                    }
+                    val k = line.substring(0, sep).trim().lowercase().replace(' ', '_')
+                    val v = line.substring(sep + 1).trim()
+                    if (k.isNotEmpty() && v.isNotEmpty()) props[k] = v
                 }
             }
         }

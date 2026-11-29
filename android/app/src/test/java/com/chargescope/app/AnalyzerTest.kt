@@ -244,12 +244,21 @@ class AnalyzerTest {
     }
 
     @Test fun rootHealthSectionNormalizesAidlKeys() {
-        val nodes = RootScanner.parse(
+        val multiLine = RootScanner.parse(
             "@@health\n  batteryStateOfHealth: 91\n  batteryCycleCount: 245\n  batteryFullCharge: 4520000\n",
         )
-        assertEquals(1, nodes.size)
-        assertEquals("91", nodes[0].props["soh"])
-        assertEquals("245", nodes[0].props["cycle_count"])
-        assertEquals("4520000", nodes[0].props["charge_full"])
+        assertEquals(1, multiLine.size)
+        assertEquals("91", multiLine[0].props["soh"])
+        assertEquals("245", multiLine[0].props["cycle_count"])
+        assertEquals("4520000", multiLine[0].props["charge_full"])
+
+        val singleLine = RootScanner.parse(
+            "@@health\nHealthInfo{chargerAcOnline: true, batteryCycleCount: 312, batteryFullCharge: 4300000, batteryFullChargeDesignCapacityUah: 5000000, batteryStateOfHealth: 86}\n",
+        )
+        assertEquals(1, singleLine.size)
+        assertEquals("86", singleLine[0].props["soh"])
+        assertEquals("312", singleLine[0].props["cycle_count"])
+        assertEquals("4300000", singleLine[0].props["charge_full"])
+        assertEquals("5000000", singleLine[0].props["charge_full_design"])
     }
 }

@@ -337,8 +337,7 @@ object Sampler {
                     description = analysis.description,
                     specText = specParts.joinToString("\n"),
                 )
-                archivedEntry = e
-                Archive.upsert(e)
+                archivedEntry = Archive.upsert(e)
                 AppLog.i("存档：[${e.status}] ${e.headline}")
             }
         } else if (wasPlugged) {

@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -75,6 +76,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalTime
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -236,6 +238,7 @@ private fun App() {
             }
             val backdropLayer = rememberGraphicsLayer()
             Box(Modifier.fillMaxSize()) {
+                val scope = rememberCoroutineScope()
                 val archivedToast = tr("已存档当前协议状态", "Current protocol archived")
                 val noDataToast = tr("暂无采样数据，无法存档", "No sample yet")
                 val onTabClick: (Int) -> Unit = { i ->
@@ -243,8 +246,10 @@ private fun App() {
                         val now = SystemClock.elapsedRealtime()
                         if (now - lastProtocolTapMs <= 400L) {
                             lastProtocolTapMs = 0L
-                            val ok = Sampler.archiveNow(ctx)
-                            Toast.makeText(ctx, if (ok) archivedToast else noDataToast, Toast.LENGTH_SHORT).show()
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) { Sampler.archiveNow(ctx) }
+                                Toast.makeText(ctx, if (ok) archivedToast else noDataToast, Toast.LENGTH_SHORT).show()
+                            }
                         } else {
                             lastProtocolTapMs = now
                         }
