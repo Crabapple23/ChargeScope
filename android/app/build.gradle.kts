@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.chargescope.app"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.chargescope.hanhan.app"
